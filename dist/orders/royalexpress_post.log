@@ -1,0 +1,72 @@
+Array
+(
+    [order_ids] => ["1332"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
+Array
+(
+    [order_ids] => ["1333"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
+Array
+(
+    [order_ids] => ["1356"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
+Array
+(
+    [order_ids] => ["1366","1365"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
+Array
+(
+    [order_ids] => ["1366","1365","1354"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
+Array
+(
+    [order_ids] => ["1366","1365"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
+Array
+(
+    [order_ids] => ["1436"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
+Array
+(
+    [order_ids] => ["1424"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
+Array
+(
+    [order_ids] => ["1435","1434"]
+    [carrier_id] => 13
+    [dispatch_type] => existing
+    [dispatch_notes] => 
+    [action] => api_dispatch_orders
+)
