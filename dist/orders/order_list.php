@@ -13,12 +13,12 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     if (ob_get_level()) {
         ob_end_clean();
     }
-    header("Location: /Sortiq/dist/pages/login.php");
+    header("Location: /order_management/dist/pages/login.php");
     exit();
 }
 
 // Include database connection
-include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/connection/db_connection.php');
+include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/connection/db_connection.php');
 
 
 // NEW: Get current user's role information
@@ -53,7 +53,7 @@ if ($current_user_id == 0 || $current_user_role == 0) {
 
 // If still no user data, redirect to login
 if ($current_user_id == 0) {
-    header("Location: /Sortiq/dist/pages/login.php");
+    header("Location: /order_management/dist/pages/login.php");
     exit();
 }
 
@@ -204,8 +204,8 @@ $usersQuery = "SELECT id, name FROM users ORDER BY name ASC";
 $usersResult = $conn->query($usersQuery);
 
 // Include navigation components
-include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/navbar.php');
-include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
+include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/navbar.php');
+include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/sidebar.php');
 
 ?>
 
@@ -215,7 +215,7 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
 <head>
     <title>Order Management Admin Portal - All Orders</title>
     
-    <?php include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/head.php'); ?>
+    <?php include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/head.php'); ?>
     
     <!-- Stylesheets -->
     <link rel="stylesheet" href="../assets/css/style.css" id="main-style-link" />
@@ -268,7 +268,7 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
 
 <body>
     <!-- Page Loader -->
-    <?php include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/loader.php'); ?>
+    <?php include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/loader.php'); ?>
 
     <div class="pc-container">
         <div class="pc-content">
@@ -398,6 +398,64 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
                         <?php echo ($current_user_role == 1) ? 'Total Orders' : 'Total  Orders'; ?>
                     </div>
                 </div>
+                
+                                    <!-- Sync Buttons Container -->
+                    <div style="
+                        position: fixed;
+                        top: 20px;
+                        right: 20px;
+                        display: flex;
+                        gap: 10px; /* space between buttons */
+                        z-index: 9999;
+                    ">
+                        <!-- Royal Express Button -->
+                        <button id="syncRoyalBtn" class="btn sync-btn bulk-dispatch-btn" style="
+                                padding: 8px 12px;
+                        border: none;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        font-size: 14px;
+                        font-weight: 500;
+                        display: flex;
+                        align-items: center;
+                        gap: 6px;
+                        transition: all 0.2s ease;
+                        ">
+                            <i class="fas fa-sync-alt"></i> Sync Royal Status
+                        </button>
+                    <!-- Transexpress Button -->
+                    <button id="syncTransexpBtn" class="btn sync-btn bulk-dispatch-btn" style="
+                        padding: 8px 12px;
+                        border: none;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        font-size: 14px;
+                        font-weight: 500;
+                        display: flex;
+                        align-items: center;
+                        gap: 6px;
+                        transition: all 0.2s ease;">
+                        <i class="fas fa-sync-alt"></i> Sync Trans Status
+                    </button>
+                    <!-- Koombiyo Button -->
+                    <button id="syncKoombiyoBtn" class="btn sync-btn bulk-dispatch-btn" style="
+                        padding: 8px 12px;
+                        border: none;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        font-size: 14px;
+                        font-weight: 500;
+                        display: flex;
+                        align-items: center;
+                        gap: 6px;
+                        transition: all 0.2s ease;
+                    ">
+                        <i class="fas fa-sync-alt"></i> Sync Koombiyo Status
+                    </button>
+
+
+
+                    </div>
 
                 <!-- Orders Table - MODIFIED to include Created Time column -->
                 <div class="table-wrapper">
@@ -669,7 +727,7 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
 
    
     <!-- Order View Modal -->
-      <?php include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/order_view_modal.php'); ?>
+      <?php include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/order_view_modal.php'); ?>
 
   <script>
 // MODIFIED: Enhanced JavaScript functionality with always-show payment slip button for paid orders
@@ -736,7 +794,7 @@ function openOrderModal(orderId, interface = null) {
     viewPaymentSlipBtn.style.display = 'none';
     
     // Determine which PHP file to use based on interface
-    const phpFile = (interface === 'leads') ? '../leads/leads_download.php' : 'download_order.php';
+    const phpFile = (interface === 'leads') ? '../leads/leads_download.php' : 'download_order_page.php';
     const fetchUrl = phpFile + '?id=' + encodeURIComponent(currentOrderId);
     
     console.log('Fetching from:', fetchUrl);
@@ -826,7 +884,7 @@ function viewPaymentSlip() {
     }
     
     // Construct the payment slip URL
-    const slipUrl = '/Sortiq/dist/uploads/payment_slips/' + encodeURIComponent(currentPaymentSlip);
+    const slipUrl = '/order_management/dist/uploads/payment_slips/' + encodeURIComponent(currentPaymentSlip);
     
     // Open payment slip in new tab
     window.open(slipUrl, '_blank');
@@ -921,10 +979,177 @@ function printOrder(orderId) {
     //     printWindow.print();
     // };
 }
+
+
+//SYNC BUTTON FUNCTION START HERE
+document.getElementById("syncRoyalBtn").addEventListener("click", function() {
+    let btn = this;
+    btn.disabled = true; // Disable to prevent multiple clicks
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
+
+    fetch('/order_management/dist/api/royalexpress_webhook.php')
+        .then(response => response.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sync-alt"></i> Sync Royal Status';
+
+            let message = '';
+
+            // Success message
+            if (data.success) {
+                message += `<div class="alert alert-success mb-2"><strong>${data.updated_orders}</strong> orders updated successfully.</div>`;
+            }
+
+            // Error messages
+            if (data.errors && data.errors.length > 0) {
+                message += `<div class="alert alert-danger"><strong>${data.errors.length}</strong> errors occurred:<br>`;
+                message += data.errors.join('<br>');
+                message += `</div>`;
+            }
+
+            // Show popup message
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = message;
+            document.body.appendChild(tempDiv);
+            setTimeout(() => tempDiv.remove(), 5000); // Remove after 5s
+
+            // Auto-refresh table or page after sync
+            if (data.success) {
+                setTimeout(() => {
+                    // Option 1: Reload the page
+                    window.location.reload();
+
+                    // Option 2: Or fetch and reload only the table via AJAX
+                    // fetchOrdersTable(); // You can implement a JS function to reload table only
+                }, 1500);
+            }
+        })
+        .catch(error => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sync-alt"></i> Sync Royal Status';
+            alert("Error syncing Royal Express: " + error.message);
+        });
+});
+
+// SYNC BUTTON FUNCTION START HERE (Transexpress)
+document.getElementById("syncTransexpBtn").addEventListener("click", function() {
+    let btn = this;
+    btn.disabled = true; // Disable to prevent multiple clicks
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
+
+    fetch('/order_management/dist/api/transexp_webhook.php') // adjust path if needed
+        .then(response => response.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sync-alt"></i> Sync Transexpress Status';
+
+            let message = '';
+
+            // Success message
+            if (data.success) {
+                message += `<div class="alert alert-success mb-2"><strong>${data.updated_orders}</strong> orders updated successfully.</div>`;
+            }
+
+            // Error messages
+            if (data.errors && data.errors.length > 0) {
+                message += `<div class="alert alert-danger"><strong>${data.errors.length}</strong> errors occurred:<br>`;
+                
+                // Format errors nicely
+                data.errors.forEach(err => {
+                    message += `OrderID: ${err.order_id}, Waybill: ${err.waybill}, Error: ${err.error}<br>`;
+                });
+
+                message += `</div>`;
+            }
+
+            // Show popup message
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = message;
+            document.body.appendChild(tempDiv);
+            setTimeout(() => tempDiv.remove(), 5000); // Remove after 5s
+
+            // Auto-refresh table or page after sync
+            if (data.success) {
+                setTimeout(() => {
+                    window.location.reload(); // Reload the page
+                    // Or implement AJAX table reload if needed
+                }, 1500);
+            }
+        })
+        .catch(error => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sync-alt"></i> Sync Transexpress Status';
+            alert("Error syncing Transexpress: " + error.message);
+        });
+});
+// SYNC BUTTON FUNCTION START HERE (Koombiyo)
+document.getElementById("syncKoombiyoBtn").addEventListener("click", function() {
+    let btn = this;
+    btn.disabled = true; // Disable to prevent multiple clicks
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
+
+    fetch('/order_management/dist/api/koombiyo_webhook.php') // adjust path if needed
+        .then(response => response.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sync-alt"></i> Sync Koombiyo Status';
+
+            let message = '';
+
+            // // Success message
+            // if (data.success && data.updated_orders > 0) {
+            //     message += `<div class="alert alert-success alert-dismissible fade show" role="alert">
+            //                     <strong>${data.updated_orders}</strong> orders updated successfully.
+            //                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            //                 </div>`;
+            // }
+
+            // Error messages section commented out
+            /*
+            if (data.errors && data.errors.length > 0) {
+                message += `<div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                <strong>${data.errors.length}</strong> errors occurred:<br>`;
+                
+                data.errors.forEach(err => {
+                    message += `OrderID: ${err.order_id}, Waybill: ${err.waybill ?? 'N/A'}, Error: ${err.error}<br>`;
+                });
+
+                message += `<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>`;
+            }
+            */
+
+            // Show popup message
+            const tempDiv = document.createElement('div');
+            tempDiv.style.position = 'fixed';
+            tempDiv.style.top = '20px';
+            tempDiv.style.right = '20px';
+            tempDiv.style.zIndex = '9999';
+            tempDiv.style.maxWidth = '400px';
+            tempDiv.innerHTML = message;
+            document.body.appendChild(tempDiv);
+
+            // Auto-remove popup after 7 seconds
+            setTimeout(() => tempDiv.remove(), 7000);
+
+            // Auto-refresh page after sync
+            if (data.success) {
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1500);
+            }
+        })
+        .catch(error => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sync-alt"></i> Sync Koombiyo Status';
+            alert("Error syncing Koombiyo: " + error.message);
+        });
+});
+
+
 </script>
     <!-- Include Footer and Scripts -->
-    <?php include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/footer.php'); ?>
-    <?php include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/scripts.php'); ?>
+    <?php include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/footer.php'); ?>
+    <?php include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/scripts.php'); ?>
 
 </body>
 </html>

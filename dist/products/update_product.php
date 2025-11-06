@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // Include database connection
-include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/connection/db_connection.php');
+include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/connection/db_connection.php');
 
 // Verify CSRF token
 if (!isset($_POST['csrf_token']) || !isset($_SESSION['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
@@ -120,8 +120,12 @@ try {
         $errors['product_code'] = 'Product code can only contain letters, numbers, hyphens, and underscores';
     }
     
-    // Validate description (optional)
-    if (!empty($description) && strlen($description) > 65535) {
+    // Validate description (required)
+    if (empty($description)) {
+        $errors['description'] = 'Description is required';
+    } elseif (strlen($description) < 10) {
+        $errors['description'] = 'Description must be at least 10 characters long';
+    } elseif (strlen($description) > 65535) {
         $errors['description'] = 'Description is too long (maximum 65,535 characters)';
     }
     
@@ -155,10 +159,7 @@ try {
         throw new Exception("Database prepare error: " . $conn->error);
     }
     
-    // Handle empty description (set to NULL if empty)
-    $description = empty($description) ? null : $description;
-    
-    // Bind parameters
+    // Bind parameters (description is now always required, no NULL handling needed)
     $updateStmt->bind_param("ssdssi", $name, $description, $lkr_price, $status, $product_code, $product_id);
     
     // Execute the query
@@ -185,7 +186,7 @@ try {
                 if ($originalProduct['product_code'] !== $product_code) {
                     $changes[] = "Code: '{$originalProduct['product_code']}' → '{$product_code}'";
                 }
-                if (($originalProduct['description'] ?? '') !== ($description ?? '')) {
+                if (($originalProduct['description'] ?? '') !== $description) {
                     $changes[] = "Description updated";
                 }
                 

@@ -8,12 +8,12 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     if (ob_get_level()) {
         ob_end_clean();
     }
-    header("Location: /Sortiq/dist/pages/login.php");
+    header("Location: /order_management/dist/pages/login.php");
     exit();
 }
 
 // Include the database connection file
-include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/connection/db_connection.php');
+include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/connection/db_connection.php');
 
 // Function to generate CSRF token
 function generateCSRFToken() {
@@ -52,8 +52,8 @@ try {
     exit();
 }
 
-include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/navbar.php');
-include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
+include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/navbar.php');
+include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/sidebar.php');
 ?>
 
 <!doctype html>
@@ -64,7 +64,7 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
     <title>Order Management Admin Portal - Edit Product</title>
 
     <?php
-    include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/head.php');
+    include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/head.php');
     ?>
     
     <!-- [Template CSS Files] -->
@@ -146,7 +146,7 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
 <body>
     <!-- LOADER -->
     <?php
-        include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/loader.php');
+        include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/loader.php');
     ?>
     <!-- END LOADER -->
 
@@ -236,10 +236,10 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
                             <div class="form-row">
                                 <div class="product-form-group full-width">
                                     <label for="description" class="form-label">
-                                        <i class="fas fa-align-left"></i> Description
+                                        <i class="fas fa-align-left"></i> Description<span class="required">*</span>
                                     </label>
                                     <textarea class="form-control" id="description" name="description" rows="4"
-                                        placeholder="Enter product description (optional)"><?php echo htmlspecialchars($product['description'] ?? ''); ?></textarea>
+                                        placeholder="Enter product description" required><?php echo htmlspecialchars($product['description'] ?? ''); ?></textarea>
                                     <div class="error-feedback" id="description-error"></div>
                                     <div class="char-counter">
                                         <span id="desc-char-count">0</span> characters
@@ -266,13 +266,13 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
 
     <!-- FOOTER -->
     <?php
-    include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/footer.php');
+    include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/footer.php');
     ?>
     <!-- END FOOTER -->
 
     <!-- SCRIPTS -->
     <?php
-    include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/scripts.php');
+    include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/include/scripts.php');
     ?>
     <!-- END SCRIPTS -->
 
@@ -537,10 +537,8 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
                 const validation = validateDescription($(this).val());
                 if (!validation.valid) {
                     showError('description', validation.message);
-                } else if ($(this).val().trim() !== '') {
-                    showSuccess('description');
                 } else {
-                    clearValidation('description');
+                    showSuccess('description');
                 }
             });
         }
@@ -636,9 +634,14 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
         }
 
         function validateDescription(description) {
-            // Description is optional, so empty is valid
+            // Description is now required
             if (description.trim() === '') {
-                return { valid: true, message: '' };
+                return { valid: false, message: 'Description is required' };
+            }
+            
+            // Minimum length check
+            if (description.trim().length < 10) {
+                return { valid: false, message: 'Description must be at least 10 characters long' };
             }
             
             // Check length
@@ -703,9 +706,7 @@ include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/include/sidebar.php');
                 if (!result.valid) {
                     showError(validation.field, result.message);
                     isValid = false;
-                } else if (validation.field === 'description' && validation.value.trim() !== '') {
-                    showSuccess(validation.field);
-                } else if (validation.field !== 'description') {
+                } else {
                     showSuccess(validation.field);
                 }
             });

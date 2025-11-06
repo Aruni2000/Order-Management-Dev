@@ -1,62 +1,53 @@
 <?php
-// Include database connection
-include($_SERVER['DOCUMENT_ROOT'] . '/Sortiq/dist/connection/db_connection.php');
+// Include DB connection
+include($_SERVER['DOCUMENT_ROOT'] . '/order_management/dist/connection/db_connection.php');
 
-// Set content type and CORS
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: https://v1.api.curfox.com/api/public/merchant/order/tracking-info'); // change if different
-header('Access-Control-Allow-Methods: POST');
-header('Access-Control-Allow-Headers: Content-Type');
+// =======================================
+// CONFIGURATION
+// =======================================
+$api_url = "https://v1.api.curfox.com/api/public/merchant/order/tracking-info";
+$tenant = "royalexpress";
 
-// Get the courier callback parameters
-$waybill_id = isset($_POST["waybill_id"]) ? $_POST["waybill_id"] : '';
-$current_status = isset($_POST["current_status"]) ? strtoupper(trim($_POST["current_status"])) : '';
-$last_update_time = isset($_POST["last_scan_date"]) ? $_POST["last_scan_date"] : date('Y-m-d H:i:s');
+// Fetch API key from couriers table for courier_id = 13
+$courier_query = "SELECT api_key FROM couriers WHERE courier_id = 13";
+$courier_result = $conn->query($courier_query);
 
-// Log incoming webhook
-error_log("Royal Webhook received - Waybill: $waybill_id | Status: $current_status | Time: $last_update_time");
-
-// Validate required fields
-if (empty($waybill_id) || empty($current_status)) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Missing required fields: waybill_id or current_status']);
+if ($courier_result->num_rows === 0) {
+    echo json_encode([
+        "success" => false,
+        "message" => "Courier with ID 13 not found in database."
+    ]);
     exit;
 }
 
-// =======================
-// STATUS MAPPING SECTION
-// =======================
+$courier_row = $courier_result->fetch_assoc();
+$api_token = $courier_row['api_key'];
+
+// Check if API key exists
+if (empty($api_token)) {
+    echo json_encode([
+        "success" => false,
+        "message" => "API key is empty for courier_id = 13. Please configure the API key in the couriers table."
+    ]);
+    exit;
+}
 
 $status_map = [
- 
-    //WAITING
-    // 'CONFIRMED' => 'waiting',
-
-    //CANCEL
+    'CONFIRMED' => 'waiting',
     'CANCELLED' => 'cancel',
-
-     //PROCESSING
     'DEFAULT WAREHOUSE CHANGE' => 'processing',
     'RECEIVED AT DESTINATION WAREHOUSE' => 'processing',
-
-    //RETURN COMPLETE
     'RETURNED TO MERCHANT' => 'return complete',
     'ASSIGN TO RETURN RIDER' => 'return complete',
     'RECEIVED FAILED BY WALKING CUSTOMER' => 'return complete',
-
-    //PICKUP
     'PICKUP RIDER ASSIGNED' => 'pickup',
     'PICKED UP' => 'pickup',
     'DELIVERED BY PICKUP RIDER' => 'pickup',
     'DISPATCH TO ORIGIN WAREHOUSE' => 'pickup',
-
-    //PENDING TO DELIVER
     'CHANGE DESTINATION' => 'pending to deliver',
     'RESCHEDULED' => 'pending to deliver',
     'FAILED TO DELIVER' => 'pending to deliver',
     'RETURN RESCHEDULE' => 'return pending',
-
-    //RETURN
     'RETURN TO ORIGIN WAREHOUSE (INVALID DESTINATION)' => 'return',
     'RETURN TO WAREHOUSE (FAILED TO RETURN)' => 'return',
     'RECEIVED TO ORIGIN WAREHOUSE (FAILED TO DELIVER)' => 'return',
@@ -66,62 +57,113 @@ $status_map = [
     'ASSIGNED TO RETURN RIDER' => 'return',
     'INVALID DESTINATION' => 'return',
     'RECEIVED FROM WAREHOUSE (FAILED TO RETURN)' => 'return',
-
-    //COURIER DISPATCH
     'ASSIGNED TO DESTINATION RIDER' => 'courier dispatch',
-
-    //DELIVERED
     'DELIVERED' => 'delivered',
     'PARTIALLY DELIVERED' => 'delivered',
-
-    //TRANSFER
     'DISPATCHED FROM ORIGIN WAREHOUSE' => 'transfer',
     'RECEIVED TO ORIGIN WAREHOUSE' => 'transfer',
-
-    //RETURN TRANSFER
     'RETURN TO ORIGIN WAREHOUSE' => 'return transfer',
     'RETURN TO DESTINATION WAREHOUSE' => 'return transfer',
     'DISPATCHED RETURN FROM ORIGIN WAREHOUSE' => 'return transfer',
-
 ];
 
-// Default fallback if not found
-$status_update = isset($status_map[$current_status]) ? $status_map[$current_status] : strtolower($current_status);
+// =======================================
+// FETCH ORDERS
+// =======================================
+$sql = "SELECT order_id, tracking_number FROM order_header WHERE courier_id = 13 AND tracking_number IS NOT NULL";
+$result = $conn->query($sql);
 
-// =======================
-// DATABASE UPDATE SECTION
-// =======================
-
-$sql = "UPDATE order_header 
-        SET status = ?, updated_at = ? 
-        WHERE tracking_number = ?";
-
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("sss", $status_update, $last_update_time, $waybill_id);
-
-if ($stmt->execute()) {
-    if ($stmt->affected_rows > 0) {
-        echo json_encode([
-            'success' => true,
-            'message' => 'Order status updated successfully',
-            'waybill_id' => $waybill_id,
-            'original_status' => $current_status,
-            'mapped_status' => $status_update,
-            'updated_at' => $last_update_time
-        ]);
-    } else {
-        echo json_encode([
-            'success' => false,
-            'message' => 'No order found with provided waybill_id',
-            'waybill_id' => $waybill_id
-        ]);
-    }
-} else {
-    http_response_code(500);
-    echo json_encode(['error' => 'Database update failed: ' . $conn->error]);
+if ($result->num_rows === 0) {
+    echo json_encode([
+        "success" => true,
+        "message" => "No orders found for courier_id = 13"
+    ]);
+    exit;
 }
 
-// Close resources
-$stmt->close();
-$conn->close();
+// =======================================
+// FUNCTION TO CALL ROYAL EXPRESS API USING GET
+// =======================================
+function fetchTrackingStatus($api_url, $api_token, $tenant, $waybill_number)
+{
+    $url = $api_url . "?waybill_number=" . urlencode($waybill_number);
+
+    $headers = [
+        "Accept: application/json",
+        "Authorization: Bearer $api_token",
+        "X-tenant: $tenant"
+    ];
+
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+
+    $response = curl_exec($ch);
+    $error = curl_error($ch);
+    curl_close($ch);
+
+    if ($error) {
+        return ["error" => "CURL Error: $error"];
+    }
+
+    return json_decode($response, true);
+}
+
+// =======================================
+// PROCESS ORDERS
+// =======================================
+$updated = 0;
+$errors = [];
+
+while ($row = $result->fetch_assoc()) {
+    $order_id = $row['order_id'];
+    $waybill_number = trim($row['tracking_number']);
+
+    $api_response = fetchTrackingStatus($api_url, $api_token, $tenant, $waybill_number);
+
+    if (isset($api_response['error'])) {
+        $errors[] = ["order_id" => $order_id, "waybill" => $waybill_number, "error" => $api_response['error']];
+        continue;
+    }
+
+    if (!isset($api_response['data']) || count($api_response['data']) == 0) {
+        $errors[] = ["order_id" => $order_id, "waybill" => $waybill_number, "error" => "No data found"];
+        continue;
+    }
+
+    $latest_status = $api_response['data'][0]['status']['name'] ?? null;
+    if (!$latest_status) {
+        $errors[] = ["order_id" => $order_id, "waybill" => $waybill_number, "error" => "No status name found"];
+        continue;
+    }
+
+    $mapped_status = $status_map[$latest_status] ?? null;
+    if (!$mapped_status) {
+        $errors[] = ["order_id" => $order_id, "waybill" => $waybill_number, "error" => "Unmapped status: $latest_status"];
+        continue;
+    }
+
+    $update_stmt = $conn->prepare("UPDATE order_header SET status = ?, updated_at = NOW() WHERE order_id = ?");
+    $update_stmt->bind_param("si", $mapped_status, $order_id);
+
+    if ($update_stmt->execute()) {
+        $updated++;
+    } else {
+        $errors[] = ["order_id" => $order_id, "waybill" => $waybill_number, "error" => $update_stmt->error];
+    }
+
+    $update_stmt->close();
+}
+
+// =======================================
+// FINAL RESPONSE
+// =======================================
+$response = [
+    "success" => true,
+    "updated_orders" => $updated,
+    "total_orders" => $result->num_rows,
+    "errors" => $errors
+];
+
+echo json_encode($response, JSON_PRETTY_PRINT);
 ?>
